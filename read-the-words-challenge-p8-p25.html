@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Reading Challenge p8-25</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --digraph-color: #ff0000;
+            --consonant-color: #0000ff;
+            --success: #2e7d32;
+            --accent: #ff9800;
+            --bg-start: #e8f5e9;
+            --bg-end: #e3f2fd;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif;
+            background: linear-gradient(-45deg, var(--bg-start), #ffffff, var(--bg-end), #fff9c4);
+            background-size: 400% 400%;
+            animation: gradientBG 10s ease infinite;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        #menuView, #gameView {
+            width: 95%;
+            max-width: 950px;
+            padding: 20px;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        .hidden { display: none !important; }
+
+        h1 { font-size: clamp(1.8rem, 7vw, 3rem); color: #333; text-shadow: 2px 2px 0 white; margin: 15px 0; }
+
+        .part-selector {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+            margin: 25px 0;
+        }
+
+        .level-btn {
+            padding: 18px 12px;
+            font-size: 1.1rem;
+            border-radius: 20px;
+            border: 3px solid #ddd;
+            background: white;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+            box-shadow: 0 5px 0 #ddd;
+            line-height: 1.4;
+        }
+
+        .level-btn small {
+            display: block;
+            font-size: 0.85rem;
+            color: #777;
+            margin-top: 4px;
+            font-weight: normal;
+        }
+
+        .level-btn.active {
+            border-color: var(--accent);
+            background: #fff3e0;
+            color: var(--accent);
+            box-shadow: 0 5px 0 var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .level-btn.active small {
+            color: #e65100;
+        }
+
+        .level-btn.ultra-btn {
+            border-color: #ff5252;
+            color: #ff5252;
+        }
+
+        .level-btn.ultra-btn.active {
+            background: #ffebee;
+            border-color: #d32f2f;
+            color: #d32f2f;
+            box-shadow: 0 5px 0 #d32f2f;
+        }
+
+        .game-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 30px;
+            padding: 30px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+            position: relative;
+            min-height: 520px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .part-badge {
+            background: #eceff1;
+            color: #455a64;
+            padding: 4px 14px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: bold;
+        }
+
+        .word-slot {
+            font-size: clamp(3.5rem, 11vw, 5.5rem);
+            display: inline-block;
+            margin: 15px 0;
+            font-weight: bold;
+            color: #333;
+            line-height: 1.2;
+            letter-spacing: 2px;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.15s;
+        }
+
+        .word-slot:active {
+            transform: scale(0.96);
+        }
+
+        .highlight-digraph {
+            color: var(--digraph-color);
+            text-decoration: underline;
+            text-decoration-thickness: 4px;
+            text-underline-offset: 8px;
+        }
+
+        .picture-area {
+            width: 240px;
+            height: 240px;
+            margin: 10px 0 20px;
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fff;
+            border: 4px dashed #cfd8dc;
+            box-shadow: inset 0 0 12px rgba(0,0,0,0.04);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .picture-area.revealed {
+            border-style: solid;
+            border-color: var(--accent);
+            cursor: pointer;
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .picture-area img {
+            max-width: 92%;
+            max-height: 92%;
+            object-fit: contain;
+        }
+
+        .btn-picture {
+            background: var(--accent);
+            color: white;
+            padding: 18px 36px;
+            font-size: 1.6rem;
+            border-radius: 24px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 7px 0 #e65100;
+            font-weight: bold;
+            transition: all 0.1s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-picture:active {
+            transform: translateY(4px);
+            box-shadow: 0 3px 0 #e65100;
+        }
+
+        .controls-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+            margin-top: 10px;
+            width: 100%;
+        }
+
+        .btn-sound {
+            background: #0288d1;
+            color: white;
+            padding: 16px 35px;
+            font-size: 1.5rem;
+            border-radius: 100px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 7px 0 #01579b;
+            font-weight: bold;
+            transition: all 0.1s;
+        }
+
+        .btn-sound:active {
+            transform: translateY(4px);
+            box-shadow: 0 3px 0 #01579b;
+        }
+
+        .btn-action {
+            background: var(--success);
+            color: white;
+            padding: 16px 45px;
+            font-size: 1.6rem;
+            border-radius: 100px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 7px 0 #1b5e20;
+            font-weight: bold;
+            transition: all 0.1s;
+        }
+
+        .btn-action:active {
+            transform: translateY(4px);
+            box-shadow: 0 3px 0 #1b5e20;
+        }
+
+        .hint-toggle {
+            background: #f5f5f5;
+            border: 2px solid #ddd;
+            color: #555;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .hint-toggle.on {
+            background: #ffebee;
+            border-color: #ef5350;
+            color: #c62828;
+        }
+
+        @media (max-width: 600px) {
+            .picture-area { width: 200px; height: 200px; }
+            .btn-picture { font-size: 1.4rem; padding: 14px 28px; }
+            .btn-sound, .btn-action { font-size: 1.3rem; padding: 14px 28px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="menuView">
+        <h1>📖 Reading the Words!! p8-25</h1>
+        <p style="font-size: 1.25rem; color: #555;">Read the word out loud, then tap <b>Picture</b> to check!</p>
+        
+        <div class="part-selector">
+            <button class="level-btn active" onclick="setPart(1, this)">
+                Stage 1: oo / ea / ee
+                <small>24 words</small>
+            </button>
+            <button class="level-btn" onclick="setPart(2, this)">
+                Stage 2: ey / ie / ai / ay / oi / oy
+                <small>34 words</small>
+            </button>
+            <button class="level-btn" onclick="setPart(3, this)">
+                Stage 3: ou / ow / oa / oe
+                <small>26 words</small>
+            </button>
+            <button class="level-btn" onclick="setPart(4, this)">
+                Stage 4: ie / igh / y / ue / ew / ou
+                <small>33 words (New!)</small>
+            </button>
+            <button class="level-btn ultra-btn" onclick="setPart(5, this)">
+                🔥 FINAL ULTRA MIX
+                <small>All 117 words shuffled!</small>
+            </button>
+        </div>
+
+        <button class="btn-action" onclick="startGame()">Go! 🚀</button>
+    </div>
+
+    <div id="gameView" class="hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; width: 100%; gap: 8px; flex-wrap: wrap;">
+            <button onclick="showMenu()" style="background:none; border:none; color:#666; font-weight:bold; cursor:pointer; font-size: 1.1rem;">← Menu</button>
+            <button id="colorToggleBtn" class="hint-toggle on" onclick="toggleHighlight()">Color Hint: ON</button>
+            <div id="progressText" style="background:white; padding:8px 22px; border-radius:20px; font-weight:bold; box-shadow: 0 4px 0 #ddd;">1 / 24</div>
+        </div>
+        
+        <div class="game-card">
+            <div id="stageBadge" class="part-badge">Stage 1: oo / ea / ee</div>
+            <div id="wordContainer" class="word-slot" onclick="speakWord(currentQuestion.display)" title="Tap to listen"></div>
+
+            <div id="pictureArea" class="picture-area">
+                <button id="pictureBtn" class="btn-picture" onclick="revealPicture()">🖼️ Picture</button>
+                <img id="gameImg" class="hidden" src="" alt="word" onclick="speakWord(currentQuestion.display)">
+            </div>
+
+            <div class="controls-row">
+                <button class="btn-sound" onclick="speakWord(currentQuestion.display)">🔊 Listen</button>
+                <button id="nextBtn" class="btn-action" onclick="nextQuestion()">Next Word! →</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const folders = {
+            stage1: "images-digraphs_oo_ea_ee/",
+            stage2: "images-ey-ei-ay-ai-oy-oi/",
+            stage3: "images-ou-ow-oa-oe/",
+            stage4: "images-p22-25/"
+        };
+
+        const wordData = {
+            // Stage 1: oo / ea / ee (24 words)
+            p1: [
+                { display: 'hook', target: 'oo', img: 'hook', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'cook', target: 'oo', img: 'cook', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'foot', target: 'oo', img: 'foot', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'books', target: 'oo', img: 'books', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'look', target: 'oo', img: 'look', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'wood', target: 'oo', img: 'wood', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'roof', target: 'oo', img: 'roof', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'pool', target: 'oo', img: 'pool', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'broom', target: 'oo', img: 'broom', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'spoon', target: 'oo', img: 'spoon', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'moon', target: 'oo', img: 'moon', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'boots', target: 'oo', img: 'boots', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'sea', target: 'ea', img: 'sea', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'weak', target: 'ea', img: 'weak', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'tea', target: 'ea', img: 'tea', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'read', target: 'ea', img: 'read', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'speak', target: 'ea', img: 'speak', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'eat', target: 'ea', img: 'eat', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'seeds', target: 'ee', img: 'seeds', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'bee', target: 'ee', img: 'bee', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'week', target: 'ee', img: 'week', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'tree', target: 'ee', img: 'tree', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'sleep', target: 'ee', img: 'sleep', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' },
+                { display: 'queen', target: 'ee', img: 'queen', folder: folders.stage1, stage: 'Stage 1: oo / ea / ee' }
+            ],
+            // Stage 2: ey / ie / ai / ay / oi / oy (34 words)
+            p2: [
+                { display: 'money', target: 'ey', img: 'money', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'key', target: 'ey', img: 'key', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'monkey', target: 'ey', img: 'monkey', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'kidney', target: 'ey', img: 'kidney', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'turkey', target: 'ey', img: 'turkey', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'honey', target: 'ey', img: 'honey', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'field', target: 'ie', img: 'field', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'shield', target: 'ie', img: 'shield', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'thief', target: 'ie', img: 'thief', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'a piece', target: 'ie', img: 'a-piece', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'movie', target: 'ie', img: 'movie', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'priest', target: 'ie', img: 'priest', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'tray', target: 'ay', img: 'tray', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'play', target: 'ay', img: 'play', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'spray', target: 'ay', img: 'spray', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'pay', target: 'ay', img: 'pay', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'pray', target: 'ay', img: 'pray', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'clay', target: 'ay', img: 'clay', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'brain', target: 'ai', img: 'brain', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'train', target: 'ai', img: 'train', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'snail', target: 'ai', img: 'snail', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'pail', target: 'ai', img: 'pail', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'joy', target: 'oy', img: 'joy', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'toys', target: 'oy', img: 'toys', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'boy', target: 'oy', img: 'boy', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'destroy', target: 'oy', img: 'destroy', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'oyster', target: 'oy', img: 'oyster', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'annoy', target: 'oy', img: 'annoy', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'oil', target: 'oi', img: 'oil', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'boil', target: 'oi', img: 'boil', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'coil', target: 'oi', img: 'coil', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'coins', target: 'oi', img: 'coins', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'point', target: 'oi', img: 'point', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' },
+                { display: 'soil', target: 'oi', img: 'soil', folder: folders.stage2, stage: 'Stage 2: ey / ie / ai / ay / oi / oy' }
+            ],
+            // Stage 3: ou / ow / oa / oe (26 words)
+            p3: [
+                { display: 'shout', target: 'ou', img: 'shout', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'mouse', target: 'ou', img: 'mouse', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'house', target: 'ou', img: 'house', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'ouch', target: 'ou', img: 'ouch', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'sound', target: 'ou', img: 'sound', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'cloud', target: 'ou', img: 'cloud', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'clown', target: 'ow', img: 'clown', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'town', target: 'ow', img: 'town', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'cow', target: 'ow', img: 'cow', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'down', target: 'ow', img: 'down', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'owl', target: 'ow', img: 'owl', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'crown', target: 'ow', img: 'crown', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'grow', target: 'ow', img: 'grow', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'blow', target: 'ow', img: 'blow', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'bow', target: 'ow', img: 'bow', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'window', target: 'ow', img: 'window', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'show', target: 'ow', img: 'show', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'snow', target: 'ow', img: 'snow', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'goat', target: 'oa', img: 'goat', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'toast', target: 'oa', img: 'toast', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'throat', target: 'oa', img: 'throat', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'road', target: 'oa', img: 'road', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'tiptoe', target: 'oe', img: 'tiptoe', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'tomatoes', target: 'oe', img: 'tomatoes', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'doe', target: 'oe', img: 'doe', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' },
+                { display: 'heroes', target: 'oe', img: 'heroes', folder: folders.stage3, stage: 'Stage 3: ou / ow / oa / oe' }
+            ],
+            // Stage 4: ie / igh / y / ue / ew / ou (33 words)
+            p4: [
+                { display: 'tie', target: 'ie', img: 'tie', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'fries', target: 'ie', img: 'fries', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'flies', target: 'ie', img: 'flies', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'pie', target: 'ie', img: 'pie', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'lie', target: 'ie', img: 'lie', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'die', target: 'ie', img: 'die', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'high', target: 'igh', img: 'high', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'night', target: 'igh', img: 'night', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'light', target: 'igh', img: 'light', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'right', target: 'igh', img: 'right', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'sigh', target: 'igh', img: 'sigh', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'cry', target: 'y', img: 'cry', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'sky', target: 'y', img: 'sky', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'dry', target: 'y', img: 'dry', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'fly', target: 'y', img: 'fly', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'Tuesday', target: 'ue', img: 'Tuesday', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'clue', target: 'ue', img: 'clue', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'glue', target: 'ue', img: 'glue', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'true', target: 'ue', img: 'true', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'argue', target: 'ue', img: 'argue', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'statue', target: 'ue', img: 'statue', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'rescue', target: 'ue', img: 'rescue', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'continue', target: 'ue', img: 'continue', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'stew', target: 'ew', img: 'stew', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'new', target: 'ew', img: 'new', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'jewel', target: 'ew', img: 'jewel', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'few', target: 'ew', img: 'few', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'chew', target: 'ew', img: 'chew', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'nephew', target: 'ew', img: 'nephew', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'coupon', target: 'ou', img: 'coupon', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'group', target: 'ou', img: 'group', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'soup', target: 'ou', img: 'soup', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' },
+                { display: 'you', target: 'ou', img: 'you', folder: folders.stage4, stage: 'Stage 4: ie / igh / y / ue / ew / ou' }
+            ]
+        };
+
+        // --- Voice Logic (聞き取りやすい女性の英語音声を優先) ---
+        let preferredVoice = null;
+        function loadVoices() {
+            if (!('speechSynthesis' in window)) return;
+            const voices = window.speechSynthesis.getVoices();
+            if (voices.length === 0) return;
+
+            const usVoices = voices.filter(v => v.lang === "en-US" || v.lang === "en_US");
+            preferredVoice = 
+                usVoices.find(v => v.name.includes("Ava")) ||
+                usVoices.find(v => v.name.includes("Ana")) ||
+                usVoices.find(v => v.name.includes("Jenny")) ||
+                usVoices.find(v => v.name.includes("Google US English")) ||
+                usVoices.find(v => v.name.includes("Microsoft Aria")) ||
+                usVoices.find(v => v.name.includes("Samantha")) ||
+                usVoices.find(v => v.name.includes("Microsoft Zira")) ||
+                usVoices.find(v => v.name.includes("Victoria")) ||
+                usVoices.find(v => /female|woman/i.test(v.name)) ||
+                usVoices[0] ||
+                voices.find(v => v.lang.startsWith("en"));
+        }
+        if (typeof window !== 'undefined' && window.speechSynthesis) {
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+            loadVoices();
+        }
+
+        function speakWord(text) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            // 'read' は過去形ではなく現在形(reed)として発音させる
+            const speechText = text.toLowerCase() === 'read' ? 'reed' : text;
+            const uttr = new SpeechSynthesisUtterance(speechText);
+            if (preferredVoice) uttr.voice = preferredVoice;
+            uttr.lang = "en-US";
+            uttr.rate = 0.85;
+            uttr.pitch = 1.05;
+            window.speechSynthesis.speak(uttr);
+        }
+        // ------------------
+
+        let currentPart = 1;
+        let gameQueue = [];
+        let currentQuestion = null;
+        let totalQuestions = 0;
+        let highlightEnabled = true;
+
+        function setPart(part, btn) {
+            currentPart = part;
+            document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        function toggleHighlight() {
+            highlightEnabled = !highlightEnabled;
+            const btn = document.getElementById('colorToggleBtn');
+            btn.textContent = highlightEnabled ? 'Color Hint: ON' : 'Color Hint: OFF';
+            btn.classList.toggle('on', highlightEnabled);
+            renderWord();
+        }
+
+        function shuffle(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function startGame() {
+            gameQueue = [];
+            if (currentPart === 5) {
+                // FINAL ULTRA MIX: 全4ステージ（計117単語）をすべて混ぜてシャッフル
+                const allWords = [
+                    ...wordData.p1,
+                    ...wordData.p2,
+                    ...wordData.p3,
+                    ...wordData.p4
+                ];
+                gameQueue = shuffle(allWords);
+                totalQuestions = gameQueue.length;
+            } else {
+                const source = wordData['p' + currentPart];
+                gameQueue = shuffle(source);
+                totalQuestions = source.length;
+            }
+            document.getElementById('menuView').classList.add('hidden');
+            document.getElementById('gameView').classList.remove('hidden');
+            nextQuestion();
+        }
+
+        function renderWord() {
+            if (!currentQuestion) return;
+            const container = document.getElementById('wordContainer');
+            if (!highlightEnabled) {
+                container.textContent = currentQuestion.display;
+                return;
+            }
+            const idx = currentQuestion.display.indexOf(currentQuestion.target);
+            const before = currentQuestion.display.slice(0, idx);
+            const after = currentQuestion.display.slice(idx + currentQuestion.target.length);
+            container.innerHTML = `${before}<span class="highlight-digraph">${currentQuestion.target}</span>${after}`;
+        }
+
+        function nextQuestion() {
+            if (gameQueue.length === 0) { finish(); return; }
+            currentQuestion = gameQueue.pop();
+            const currentCount = totalQuestions - gameQueue.length;
+            document.getElementById('progressText').textContent = `${currentCount} / ${totalQuestions}`;
+            document.getElementById('stageBadge').textContent = currentQuestion.stage;
+
+            const pictureArea = document.getElementById('pictureArea');
+            const pictureBtn = document.getElementById('pictureBtn');
+            const gameImg = document.getElementById('gameImg');
+
+            pictureArea.classList.remove('revealed');
+            pictureBtn.classList.remove('hidden');
+            gameImg.classList.add('hidden');
+            gameImg.src = `${currentQuestion.folder}${currentQuestion.img}.jpg`;
+
+            renderWord();
+        }
+
+        function revealPicture() {
+            const pictureArea = document.getElementById('pictureArea');
+            const pictureBtn = document.getElementById('pictureBtn');
+            const gameImg = document.getElementById('gameImg');
+
+            pictureBtn.classList.add('hidden');
+            gameImg.classList.remove('hidden');
+            pictureArea.classList.add('revealed');
+        }
+
+        function finish() {
+            confetti({ particleCount: 250, spread: 120, origin: { y: 0.5 } });
+            setTimeout(() => { alert("🏆 Amazing! You conquered all the Digraphs!"); showMenu(); }, 800);
+        }
+
+        function showMenu() {
+            document.getElementById('gameView').classList.add('hidden');
+            document.getElementById('menuView').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
